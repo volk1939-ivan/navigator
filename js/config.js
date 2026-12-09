@@ -47,42 +47,59 @@
     DEBUG: false
   };
 
-  if (activeEmail !== defaultEmail) {
-    document.addEventListener("DOMContentLoaded", function () {
-      document.querySelectorAll('a[href^="mailto:"]').forEach(function (a) {
-        a.setAttribute("href", "mailto:" + activeEmail);
-        if (a.textContent.indexOf("@") > -1) {
-          a.textContent = activeEmail;
-        }
-      });
+  function applyCustomContacts() {
+    if (activeEmail === defaultEmail) { return; }
 
-      document.querySelectorAll('a[href*="t.me/"]').forEach(function (a) {
-        if (activeTg) {
-          var cleanTg = activeTg.replace(/^@/, "");
-          a.setAttribute("href", "https://" + "t.me/" + cleanTg);
-          a.textContent = activeTg;
+    /* 1. Меняем все формы (включая форму на activate.html) */
+    document.querySelectorAll("form").forEach(function (f) {
+      var act = f.getAttribute("action");
+      if (act && act.indexOf("formsubmit.co") > -1) {
+        f.setAttribute("action", "https://" + "formsubmit.co/" + activeEmail);
+      }
+    });
+
+    /* 2. Меняем все mailto-ссылки */
+    document.querySelectorAll('a[href^="mailto:"]').forEach(function (a) {
+      a.setAttribute("href", "mailto:" + activeEmail);
+      if (a.textContent.indexOf("@") > -1) {
+        a.textContent = activeEmail;
+      }
+    });
+
+    /* 3. Меняем или прячем Telegram */
+    document.querySelectorAll('a[href*="t.me/"]').forEach(function (a) {
+      if (activeTg) {
+        var cleanTg = activeTg.replace(/^@/, "");
+        a.setAttribute("href", "https://" + "t.me/" + cleanTg);
+        a.textContent = activeTg;
+      } else {
+        var parent = a.parentNode;
+        if (parent && parent.tagName === "P") {
+          parent.style.display = "none";
         } else {
-          var parent = a.parentNode;
-          if (parent && parent.tagName === "P") {
-            parent.style.display = "none";
-          } else {
-            a.style.display = "none";
-          }
-        }
-      });
-
-      var walker = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT, null, false);
-      var node;
-      while ((node = walker.nextNode())) {
-        if (node.nodeValue) {
-          if (node.nodeValue.indexOf(defaultEmail) > -1) {
-            node.nodeValue = node.nodeValue.replace(new RegExp(defaultEmail, "g"), activeEmail);
-          }
-          if (node.nodeValue.indexOf(defaultTg) > -1) {
-            node.nodeValue = node.nodeValue.replace(new RegExp(defaultTg, "g"), activeTg);
-          }
+          a.style.display = "none";
         }
       }
     });
+
+    /* 4. Меняем любой видимый текст с почтой (включая жирный текст на activate.html) */
+    var walker = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT, null, false);
+    var node;
+    while ((node = walker.nextNode())) {
+      if (node.nodeValue) {
+        if (node.nodeValue.indexOf(defaultEmail) > -1) {
+          node.nodeValue = node.nodeValue.split(defaultEmail).join(activeEmail);
+        }
+        if (node.nodeValue.indexOf(defaultTg) > -1) {
+          node.nodeValue = node.nodeValue.split(defaultTg).join(activeTg);
+        }
+      }
+    }
+  }
+
+  if (document.readyState === "loading") {
+    document.addEventListener("DOMContentLoaded", applyCustomContacts);
+  } else {
+    applyCustomContacts();
   }
 })();
