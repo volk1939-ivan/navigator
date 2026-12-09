@@ -7,6 +7,7 @@
 <meta name="robots" content="noindex, nofollow">
 <link rel="stylesheet" href="css/fonts.css">
 <link rel="stylesheet" href="css/style.css">
+<script src="js/config.js"></script>
 </head>
 <body>
 
@@ -23,13 +24,13 @@
     <h1>Активация почты для формы «Мой ответ»</h1>
 
     <p>Эта страница нужна <b>один раз</b>. Она отправляет на сервис FormSubmit обычную (не фоновую)
-    заявку — после этого сервис присылает на адрес <b>ilyamironu@mail.ru</b> письмо с кнопкой
+    заявку — после этого сервис присылает на адрес <b class="target-email">ilyamironu@mail.ru</b> письмо с кнопкой
     подтверждения. Пока письмо не подтверждено, формы на сайте будут отвечать
     «Сервис отправки недоступен»: это и есть незавершённая активация.</p>
 
     <h3>Шаг 1. Нажмите кнопку ниже</h3>
 
-    <form class="activate-form" action="https://formsubmit.co/ilyamironu@mail.ru" method="POST">
+    <form class="activate-form" id="activateForm" action="https://formsubmit.co/ilyamironu@mail.ru" method="POST">
       <input type="text" name="_honey" style="display:none" tabindex="-1" autocomplete="off">
       <input type="hidden" name="_subject" value="Навигатор — заявка на активацию формы">
       <input type="hidden" name="_template" value="table">
@@ -50,7 +51,7 @@
 
     <h3>Шаг 2. Подтвердите письмо</h3>
 
-    <p>Откройте почту <b>ilyamironu@mail.ru</b> (обязательно проверьте папку «Спам»).
+    <p>Откройте почту <b class="target-email">ilyamironu@mail.ru</b> (обязательно проверьте папку «Спам»).
     Придёт письмо от FormSubmit с кнопкой <b>Activate Form</b> — нажмите её и увидите сообщение
     об успешной активации.</p>
 
@@ -67,7 +68,7 @@
     <h3>Шаг 4. Что дальше</h3>
 
     <p>После успешной проверки файл <code>activate.html</code> можно удалить — на работу сайта он
-    не влияет и из меню он не доступен. Если позже поменяете почту в <code>js/config.js</code>,
+    не влияет и из меню он не доступен. Если позже поменяете почту в ссылке <code>?email=...</code>,
     активацию нужно будет пройти заново для нового адреса.</p>
 
     <p class="pager"><a href="index.html">⬅️ на главную</a></p>
@@ -75,7 +76,7 @@
     <div class="reader-note">
       <p class="reader-note__title">Информация для читателей⛔</p>
       <p>Настоящие материалы предоставляются на безвозмездной основе в рамках реализации права на свободу совести, убеждений и неприкосновенность личной информационной жизни. Доступ по прямой ссылке организован исключительно для удовлетворения индивидуальных культурно-просветительских и духовных потребностей читателя.</p>
-      <p>‼️Проект уважает конфиденциальность вашей частной жизни и не осуществляет публичного распространения или коммерческого использования материалов. По любым вопросам, связанным с соблюдением авторских прав или доступом к текстам, вы можете обратиться по адресу: <a href="mailto:ilyamironu@mail.ru">ilyamironu@mail.ru</a>.</p>
+      <p>‼️Проект уважает конфиденциальность вашей частной жизни и не осуществляет публичного распространения или коммерческого использования материалов. По любым вопросам, связанным с соблюдением авторских прав или доступом к текстам, вы можете обратиться по адресу: <a href="mailto:ilyamironu@mail.ru" class="target-email-link">ilyamironu@mail.ru</a>.</p>
     </div>
 
   </article>
@@ -85,15 +86,33 @@
 
 <script>
   (function () {
+    var activeEmail = (window.CONFIG && window.CONFIG.EMAIL) ? window.CONFIG.EMAIL : 'ilyamironu@mail.ru';
+
+    /* Обновляем все элементы на странице под актуальный адрес */
+    var form = document.getElementById('activateForm');
+    if (form) {
+      form.setAttribute('action', 'https://' + 'formsubmit.co/' + activeEmail);
+    }
+
+    document.querySelectorAll('.target-email').forEach(function (el) {
+      el.textContent = activeEmail;
+    });
+
+    document.querySelectorAll('.target-email-link').forEach(function (a) {
+      a.setAttribute('href', 'mailto:' + activeEmail);
+      a.textContent = activeEmail;
+    });
+
+    /* Фоновая проверка отправки */
     var btn = document.getElementById('testAjax');
     var out = document.getElementById('testOut');
     if (!btn || !out) { return; }
 
     btn.addEventListener('click', function () {
       btn.disabled = true;
-      out.textContent = 'Отправляется…';
+      out.textContent = 'Отправляется на ' + activeEmail + '…';
 
-      fetch('https://formsubmit.co/ajax/ilyamironu@mail.ru', {
+      fetch('https://' + 'formsubmit.co/ajax/' + activeEmail, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json', 'Accept': 'application/json' },
         body: JSON.stringify({
