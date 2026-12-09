@@ -1,0 +1,281 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Старт — Навигатор</title>
+  <link rel="stylesheet" href="css/fonts.css">
+  <link rel="stylesheet" href="css/style.css">
+  <style>
+    .start-wrap { max-width: 640px; margin: 0 auto; padding: 24px 16px 48px; }
+    .start-step { border: 1px solid #ddd; border-radius: 12px; padding: 20px; margin-bottom: 20px; background: #fff; }
+    .start-step h2 { margin: 0 0 12px; font-size: 1.25em; }
+    .start-step label { display: block; font-weight: 600; margin: 12px 0 4px; }
+    .start-step input[type="text"],
+    .start-step input[type="email"] { width: 100%; box-sizing: border-box; padding: 10px 12px; font-size: 1em; border: 1px solid #bbb; border-radius: 8px; }
+    .start-hint { font-size: 0.9em; color: #666; margin: 4px 0 0; }
+    .start-btn { display: inline-block; margin: 8px 8px 0 0; padding: 10px 16px; font-size: 1em; border: none; border-radius: 8px; background: #2d6cdf; color: #fff; cursor: pointer; }
+    .start-btn:hover { opacity: 0.9; }
+    .start-btn:disabled { opacity: 0.5; cursor: wait; }
+    .start-btn.secondary { background: #555; }
+    .start-msg { margin-top: 12px; padding: 10px 12px; border-radius: 8px; background: #f2f2f2; white-space: pre-line; }
+    .start-msg.ok { background: #e3f6e6; color: #1b5e20; font-weight: 600; }
+    .start-msg.err { background: #fde8e8; color: #8a1c1c; }
+    .start-row { display: flex; gap: 8px; align-items: center; margin-top: 12px; }
+    .start-row input { flex: 1; min-width: 0; padding: 10px 12px; font-size: 0.95em; border: 1px solid #bbb; border-radius: 8px; }
+    .start-qr { display: block; margin: 12px auto; max-width: 260px; width: 100%; height: auto; }
+    .start-center { text-align: center; }
+  </style>
+</head>
+<body>
+<main class="start-wrap">
+
+  <h1>Старт</h1>
+  <p>Заполните шаги по порядку. Адрес почты и Telegram не сохраняются на сервере этой страницы.</p>
+
+  <!-- ШАГ 1 -->
+  <section class="start-step">
+    <h2>Шаг 1. Ваши данные</h2>
+
+    <label for="email">Email</label>
+    <input type="email" id="email" placeholder="you@gmail.com" autocomplete="email">
+    <p class="start-hint">Лучше указывать Gmail, Яндекс или Mail.ru — письма от FormSubmit в них приходят надёжнее.</p>
+
+    <label for="tg">Telegram (необязательно)</label>
+    <input type="text" id="tg" placeholder="@ivan" autocomplete="off">
+    <p class="start-hint">Например, @ivan. Можно оставить пустым.</p>
+  </section>
+
+  <!-- ШАГ 2 -->
+  <section class="start-step">
+    <h2>Шаг 2. Активация почты через FormSubmit</h2>
+    <p>Нажмите кнопку 1, затем подтвердите почту и нажмите кнопку 2.</p>
+
+    <button class="start-btn" id="btnSend">1. Отправить письмо активации</button>
+    <button class="start-btn secondary" id="btnCheck">2. Проверить подтверждение</button>
+
+    <div class="start-msg" id="activationMsg" hidden></div>
+  </section>
+
+  <!-- ШАГ 3 -->
+  <section class="start-step" id="step3" hidden>
+    <h2>Шаг 3. Ваша личная ссылка и QR-код</h2>
+
+    <div class="start-center">
+      <img id="qrImg" class="start-qr" alt="QR-код личной ссылки">
+      <button class="start-btn" id="btnDownloadQr">Скачать QR-код картинкой</button>
+    </div>
+
+    <label for="fullLink">Полная ссылка</label>
+    <div class="start-row">
+      <input type="text" id="fullLink" readonly>
+      <button class="start-btn" id="btnCopyFull">Скопировать ссылку</button>
+    </div>
+
+    <div style="margin-top:16px">
+      <button class="start-btn" id="btnShorten">Сократить ссылку (скрыть почту)</button>
+    </div>
+
+    <div id="shortBlock" hidden>
+      <label for="shortLink">Короткая ссылка</label>
+      <div class="start-row">
+        <input type="text" id="shortLink" readonly>
+        <button class="start-btn" id="btnCopyShort">Скопировать короткую</button>
+      </div>
+    </div>
+
+    <div class="start-msg" id="step3Msg" hidden></div>
+  </section>
+
+</main>
+
+<script>
+(function () {
+  // Адрес, на который ведёт персональная ссылка
+  var TARGET_URL = 'https://volk1939-ivan.github.io/navigator/';
+
+  var $ = function (id) { return document.getElementById(id); };
+
+  var emailInput = $('email');
+  var tgInput = $('tg');
+  var activationMsg = $('activationMsg');
+  var step3 = $('step3');
+  var step3Msg = $('step3Msg');
+
+  function showMsg(el, text, type) {
+    el.hidden = false;
+    el.textContent = text;
+    el.className = 'start-msg' + (type ? ' ' + type : '');
+  }
+
+  function getEmail() {
+    var email = emailInput.value.trim();
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
+      showMsg(activationMsg, 'Введите корректный email в поле Шага 1.', 'err');
+      emailInput.focus();
+      return null;
+    }
+    return email;
+  }
+
+  // Запрос к FormSubmit. Используем AJAX-адрес, чтобы получить JSON с полем success.
+  function formSubmitRequest(email) {
+    var data = new FormData();
+    data.append('_subject', 'Активация формы');
+    data.append('message', 'Запрос активации из стартовой страницы');
+    return fetch('https://formsubmit.co/ajax/' + encodeURIComponent(email), {
+      method: 'POST',
+      headers: { 'Accept': 'application/json' },
+      body: data
+    }).then(function (r) { return r.json(); });
+  }
+
+  // Кнопка 1: отправка письма активации
+  $('btnSend').addEventListener('click', function () {
+    var email = getEmail();
+    if (!email) return;
+    var btn = this;
+    btn.disabled = true;
+    showMsg(activationMsg, 'Отправляем письмо активации…');
+
+    formSubmitRequest(email)
+      .then(function () {
+        showMsg(activationMsg,
+          'Зайдите на почту (проверьте и Спам), нажмите синюю кнопку Activate Form в письме от FormSubmit, затем нажмите кнопку 2.');
+      })
+      .catch(function () {
+        showMsg(activationMsg,
+          'Не удалось связаться с FormSubmit. Проверьте интернет и попробуйте ещё раз.', 'err');
+      })
+      .then(function () { btn.disabled = false; });
+  });
+
+  // Кнопка 2: проверка подтверждения
+  $('btnCheck').addEventListener('click', function () {
+    var email = getEmail();
+    if (!email) return;
+    var btn = this;
+    btn.disabled = true;
+    showMsg(activationMsg, 'Проверяем подтверждение…');
+
+    formSubmitRequest(email)
+      .then(function (json) {
+        // Сервис иногда возвращает строку "true" вместо булева значения
+        if (json && (json.success === true || json.success === 'true')) {
+          showMsg(activationMsg, 'Всё готово!', 'ok');
+          step3.hidden = false;
+          buildLink();
+          step3.scrollIntoView({ behavior: 'smooth' });
+        } else {
+          var text = (json && json.message) ? json.message : 'Почта ещё не подтверждена.';
+          showMsg(activationMsg, text + '\nНажмите синюю кнопку Activate Form в письме и повторите проверку.', 'err');
+        }
+      })
+      .catch(function () {
+        showMsg(activationMsg,
+          'Не удалось проверить подтверждение. Попробуйте позже.', 'err');
+      })
+      .then(function () { btn.disabled = false; });
+  });
+
+  // Шаг 3: персональная ссылка
+  var currentLink = '';
+  var QR_BASE = 'https://api.qrserver.com/v1/create-qr-code/?size=300x300&data=';
+
+  function buildLink() {
+    var email = emailInput.value.trim();
+    var link = TARGET_URL + '?email=' + encodeURIComponent(email);
+    var tg = tgInput.value.trim();
+    if (tg) {
+      if (tg.charAt(0) !== '@') tg = '@' + tg;
+      link += '&tg=' + encodeURIComponent(tg);
+    }
+    currentLink = link;
+    $('fullLink').value = link;
+    $('shortBlock').hidden = true;
+    $('shortLink').value = '';
+    $('qrImg').src = QR_BASE + encodeURIComponent(link);
+  }
+
+  // Копирование с запасным способом
+  function copyText(text, msgEl) {
+    function fallback() {
+      var ta = document.createElement('textarea');
+      ta.value = text;
+      document.body.appendChild(ta);
+      ta.select();
+      var ok = false;
+      try { ok = document.execCommand('copy'); } catch (e) {}
+      document.body.removeChild(ta);
+      return ok;
+    }
+    var done = function (ok) {
+      if (msgEl) showMsg(msgEl, ok ? 'Скопировано в буфер обмена.' : 'Не удалось скопировать. Скопируйте вручную.', ok ? 'ok' : 'err');
+    };
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+      navigator.clipboard.writeText(text).then(function () { done(true); }, function () { done(fallback()); });
+    } else {
+      done(fallback());
+    }
+  }
+
+  $('btnCopyFull').addEventListener('click', function () {
+    copyText(currentLink, step3Msg);
+  });
+
+  $('btnCopyShort').addEventListener('click', function () {
+    copyText($('shortLink').value, step3Msg);
+  });
+
+  // Скачать QR-код
+  $('btnDownloadQr').addEventListener('click', function () {
+    var src = $('qrImg').src;
+    if (!src) return;
+    fetch(src)
+      .then(function (r) { if (!r.ok) throw new Error(); return r.blob(); })
+      .then(function (blob) {
+        var url = URL.createObjectURL(blob);
+        var a = document.createElement('a');
+        a.href = url;
+        a.download = 'qr-code.png';
+        document.body.appendChild(a);
+        a.click();
+        document.body.removeChild(a);
+        setTimeout(function () { URL.revokeObjectURL(url); }, 1000);
+      })
+      .catch(function () {
+        window.open(src, '_blank');
+      });
+  });
+
+  // Сокращение ссылки: сначала is.gd, при ошибке открываем clck.ru
+  $('btnShorten').addEventListener('click', function () {
+    if (!currentLink) {
+      showMsg(step3Msg, 'Сначала пройдите Шаг 2.', 'err');
+      return;
+    }
+    var btn = this;
+    btn.disabled = true;
+    showMsg(step3Msg, 'Сокращаем ссылку…');
+
+    fetch('https://is.gd/create.php?format=json&url=' + encodeURIComponent(currentLink))
+      .then(function (r) { return r.json(); })
+      .then(function (json) {
+        if (json && json.shorturl) {
+          $('shortLink').value = json.shorturl;
+          $('shortBlock').hidden = false;
+          showMsg(step3Msg, 'Ссылка сокращена.', 'ok');
+        } else {
+          throw new Error(json && json.errormessage ? json.errormessage : 'is.gd error');
+        }
+      })
+      .catch(function () {
+        showMsg(step3Msg, 'Сервис is.gd недоступен. Открываю clck.ru в новой вкладке.', 'err');
+        window.open('https://clck.ru/--?url=' + encodeURIComponent(currentLink), '_blank');
+      })
+      .then(function () { btn.disabled = false; });
+  });
+})();
+</script>
+</body>
+</html>
